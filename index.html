@@ -1,22 +1,266 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>我的第一个网站</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            text-align: center;
-            margin-top: 50px;
-        }
-        h1 {
-            color: #333;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>尊享临时邮箱 - 专业版</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui,sans-serif}
+body{background:#f8f9fa}
+.main{max-width:420px;margin:0 auto;background:#fff;height:100vh;position:relative;padding-bottom:70px}
+.header{background:#2563eb;color:#fff;padding:20px 15px;text-align:center;font-size:18px;font-weight:600}
+.page{display:none;padding:15px}
+.page.show{display:block}
+.card{background:#fff;border-radius:12px;padding:18px;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.email{font-size:17px;font-weight:600;color:#222;text-align:center;padding:10px 0;word-break:break-all}
+.btn{padding:12px 14px;border:none;border-radius:10px;background:#2563eb;color:#fff;font-size:15px;margin:4px;cursor:pointer}
+.btn.gray{background:#e5e7eb;color:#333}
+.btn.red{background:#ef4444}
+.status{text-align:center;color:#666;padding:10px 0}
+.list .item{padding:14px 12px;border-bottom:1px solid #f1f1f1}
+.subject{font-weight:600;margin-bottom:4px}
+.from{color:#666;font-size:13px}
+.empty{text-align:center;color:#999;padding:40px 10px}
+.nav{position:fixed;bottom:0;left:0;right:0;max-width:420px;margin:auto;background:#fff;border-top:1px solid #eee;display:flex;height:70px}
+.nav-item{flex:1;text-align:center;padding:12px 5px;color:#666;font-size:13px}
+.nav-item.active{color:#2563eb}
+input{width:100%;padding:12px 14px;border:1px solid #ddd;border-radius:10px;margin:10px 0}
+.title{font-size:16px;font-weight:600;margin-bottom:10px}
+.admin-section{display:none}
+</style>
 </head>
 <body>
-    <h1>🎉 我的第一个网站上线啦！</h1>
-    <p>这是我用 GitHub Pages 搭建的网站。</p>
+
+<div class="main">
+<div class="header">尊享临时邮箱 - 专业版</div>
+
+<!-- 邮箱页 -->
+<div class="page show" id="p1">
+<div class="card">
+<div class="email" id="showEmail">加载中...</div>
+<button class="btn" onclick="copyEmail()">复制邮箱</button>
+<button class="btn gray" onclick="newEmail()">换邮箱</button>
+<button class="btn gray" onclick="loadMails()">刷新邮件</button>
+</div>
+<div class="status" id="tip">准备就绪</div>
+<div class="list" id="mailList">
+<div class="empty">暂无邮件</div>
+</div>
+</div>
+
+<!-- 收件箱 -->
+<div class="page" id="p2">
+<div class="card">
+<div class="email" id="showEmail2">...</div>
+<button class="btn gray" onclick="go(1)">返回邮箱</button>
+</div>
+<div class="list" id="mailList2">
+<div class="empty">暂无邮件</div>
+</div>
+</div>
+
+<!-- 管理/激活页 -->
+<div class="page" id="p3">
+<div class="card">
+<div class="title">账号授权</div>
+<input id="key" placeholder="请输入激活码">
+<button class="btn" onclick="active()">立即激活</button>
+<div class="status" id="authTip">未激活 | 功能受限</div>
+</div>
+
+<div class="card">
+<div class="title">我的邮箱</div>
+<div id="savedList"></div>
+<button class="btn gray" onclick="saveCurrent()">保存当前邮箱</button>
+</div>
+
+<!-- 后台管理入口（仅管理员可见） -->
+<div class="card admin-section" id="adminSection">
+<div class="title">后台管理</div>
+<button class="btn gray" onclick="go(4)">进入管理后台</button>
+</div>
+</div>
+
+<!-- 后台管理页 -->
+<div class="page" id="p4">
+<div class="card">
+<div class="title">激活码管理</div>
+<input id="newCode" placeholder="新激活码">
+<select id="newDuration">
+<option value="trial">试用</option>
+<option value="1d">1天</option>
+<option value="7d">7天</option>
+<option value="30d">30天</option>
+<option value="permanent">永久</option>
+</select>
+<button class="btn" onclick="addCode()">添加激活码</button>
+<div id="codeList"></div>
+</div>
+<button class="btn gray" onclick="go(3)">返回</button>
+</div>
+
+<!-- 底部导航 -->
+<div class="nav">
+<div class="nav-item active" onclick="go(1)">邮箱</div>
+<div class="nav-item" onclick="go(2)">收件箱</div>
+<div class="nav-item" onclick="go(3)">管理</div>
+</div>
+
+</div>
+
+<script>
+const API_URL = "/api";
+let currentLicense = null;
+let user = "", domain = "";
+let saved = JSON.parse(localStorage.getItem("savedMails") || "[]");
+
+// 切换页面
+function go(n) {
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("show"));
+  document.querySelectorAll(".nav-item").forEach(i=>i.classList.remove("active"));
+  document.getElementById("p"+n).classList.add("show");
+  if(n === 3 && currentLicense?.duration === "permanent") {
+    document.getElementById("adminSection").style.display = "block";
+  } else {
+    document.getElementById("adminSection").style.display = "none";
+  }
+  if(n === 4) loadCodeList();
+}
+
+// 初始化邮箱
+async function init() {
+  try {
+    let r = await fetch("https://www.1secmail.com/api/v1/?action=genRandomMailbox&count=1");
+    let d = await r.json();
+    let m = d[0];
+    [user, domain] = m.split("@");
+    document.getElementById("showEmail").innerText = m;
+    document.getElementById("showEmail2").innerText = m;
+    startCheck();
+  }catch(e){
+    document.getElementById("showEmail").innerText = "请上传到服务器使用";
+  }
+}
+
+// 刷新邮件
+async function loadMails() {
+  if(!user || !domain) return;
+  try {
+    let r = await fetch(`https://www.1secmail.com/api/v1/?action=getMessages&login=${user}&domain=${domain}`);
+    let list = await r.json();
+    let html = "";
+    if(!list || list.length===0){
+      html = '<div class="empty">暂无邮件</div>';
+    }else{
+      list.forEach(m=>{
+        html+=`<div class="item"><div class="subject">${m.subject}</div><div class="from">${m.from}</div></div>`;
+      });
+    }
+    document.getElementById("mailList").innerHTML = html;
+    document.getElementById("mailList2").innerHTML = html;
+  }catch(e){}
+}
+
+function startCheck() {
+  loadMails();
+  setInterval(loadMails, 8000);
+}
+
+function copyEmail() {
+  let txt = document.getElementById("showEmail").innerText;
+  navigator.clipboard.writeText(txt);
+  document.getElementById("tip").innerText = "已复制";
+}
+
+function newEmail() {
+  location.reload();
+}
+
+// 保存邮箱
+function saveCurrent() {
+  let e = document.getElementById("showEmail").innerText;
+  if(!saved.includes(e)) saved.push(e);
+  localStorage.setItem("savedMails", JSON.stringify(saved));
+  renderSaved();
+}
+
+function renderSaved() {
+  let h = "";
+  saved.forEach(e=>{
+    h+=`<div class="item">${e}</div>`;
+  });
+  document.getElementById("savedList").innerHTML = h || "<div class='empty'>未保存</div>";
+}
+
+// 激活
+async function active() {
+  let v = document.getElementById("key").value;
+  try {
+    let res = await fetch(`${API_URL}/activate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code: v })
+    });
+    let data = await res.json();
+    if(data.success) {
+      currentLicense = data.license;
+      document.getElementById("authTip").innerText = `激活成功 · ${data.license.duration === "permanent" ? "永久授权" : data.license.duration}`;
+    }else{
+      document.getElementById("authTip").innerText = data.message;
+    }
+  }catch(e){
+    document.getElementById("authTip").innerText = "激活失败，请检查网络";
+  }
+}
+
+// 加载激活码列表
+async function loadCodeList() {
+  try {
+    let res = await fetch(`${API_URL}/codes`);
+    let codes = await res.json();
+    let h = "";
+    codes.forEach((c, i) => {
+      h+=`<div class="item">
+        <div>${c.code} | ${c.duration} | ${c.used ? "已使用" : "未使用"}</div>
+        <button class="btn red" onclick="deleteCode('${c.id}')">删除</button>
+      </div>`;
+    });
+    document.getElementById("codeList").innerHTML = h;
+  }catch(e){
+    document.getElementById("codeList").innerHTML = "<div class='empty'>加载失败</div>";
+  }
+}
+
+// 添加激活码
+async function addCode() {
+  let code = document.getElementById("newCode").value;
+  let duration = document.getElementById("newDuration").value;
+  if(!code) return alert("请输入激活码");
+  try {
+    await fetch(`${API_URL}/codes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code, duration })
+    });
+    document.getElementById("newCode").value = "";
+    loadCodeList();
+  }catch(e){
+    alert("添加失败");
+  }
+}
+
+// 删除激活码
+async function deleteCode(id) {
+  if(!confirm("确定删除？")) return;
+  try {
+    await fetch(`${API_URL}/codes/${id}`, { method: "DELETE" });
+    loadCodeList();
+  }catch(e){
+    alert("删除失败");
+  }
+}
+
+window.onload = () => { init(); renderSaved(); };
+</script>
 </body>
 </html>
