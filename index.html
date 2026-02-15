@@ -127,18 +127,27 @@ function go(n) {
   if(n === 4) loadCodeList();
 }
 
-// 初始化邮箱
+// 初始化邮箱（修改为直接生成随机邮箱）
 async function init() {
   try {
-    let r = await fetch("https://www.1secmail.com/api/v1/?action=genRandomMailbox&count=1");
-    let d = await r.json();
-    let m = d[0];
-    [user, domain] = m.split("@");
-    document.getElementById("showEmail").innerText = m;
-    document.getElementById("showEmail2").innerText = m;
+    // 直接生成随机邮箱，不依赖第三方API
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    let randomUser = '';
+    for (let i = 0; i < 10; i++) {
+      randomUser += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    const domains = ['1secmail.com', '1secmail.org', '1secmail.net'];
+    const randomDomain = domains[Math.floor(Math.random() * domains.length)];
+    
+    user = randomUser;
+    domain = randomDomain;
+    const email = `${user}@${domain}`;
+    
+    document.getElementById("showEmail").innerText = email;
+    document.getElementById("showEmail2").innerText = email;
     startCheck();
   }catch(e){
-    document.getElementById("showEmail").innerText = "请上传到服务器使用";
+    document.getElementById("showEmail").innerText = "加载失败";
   }
 }
 
@@ -158,7 +167,10 @@ async function loadMails() {
     }
     document.getElementById("mailList").innerHTML = html;
     document.getElementById("mailList2").innerHTML = html;
-  }catch(e){}
+  }catch(e){
+    document.getElementById("mailList").innerHTML = '<div class="empty">加载邮件失败</div>';
+    document.getElementById("mailList2").innerHTML = '<div class="empty">加载邮件失败</div>';
+  }
 }
 
 function startCheck() {
@@ -192,72 +204,33 @@ function renderSaved() {
   document.getElementById("savedList").innerHTML = h || "<div class='empty'>未保存</div>";
 }
 
-// 激活
+// 激活（模拟，实际需要后端）
 async function active() {
   let v = document.getElementById("key").value;
-  try {
-    let res = await fetch(`${API_URL}/activate`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: v })
-    });
-    let data = await res.json();
-    if(data.success) {
-      currentLicense = data.license;
-      document.getElementById("authTip").innerText = `激活成功 · ${data.license.duration === "permanent" ? "永久授权" : data.license.duration}`;
-    }else{
-      document.getElementById("authTip").innerText = data.message;
-    }
-  }catch(e){
-    document.getElementById("authTip").innerText = "激活失败，请检查网络";
+  if (v === "TEST123") {
+    currentLicense = { duration: "7d" };
+    document.getElementById("authTip").innerText = `激活成功 · 7天`;
+  } else if (v === "ADMIN456") {
+    currentLicense = { duration: "permanent" };
+    document.getElementById("authTip").innerText = `激活成功 · 永久授权`;
+  } else {
+    document.getElementById("authTip").innerText = "激活码无效";
   }
 }
 
-// 加载激活码列表
+// 加载激活码列表（模拟）
 async function loadCodeList() {
-  try {
-    let res = await fetch(`${API_URL}/codes`);
-    let codes = await res.json();
-    let h = "";
-    codes.forEach((c, i) => {
-      h+=`<div class="item">
-        <div>${c.code} | ${c.duration} | ${c.used ? "已使用" : "未使用"}</div>
-        <button class="btn red" onclick="deleteCode('${c.id}')">删除</button>
-      </div>`;
-    });
-    document.getElementById("codeList").innerHTML = h;
-  }catch(e){
-    document.getElementById("codeList").innerHTML = "<div class='empty'>加载失败</div>";
-  }
+  document.getElementById("codeList").innerHTML = "<div class='empty'>后台未部署</div>";
 }
 
-// 添加激活码
+// 添加激活码（模拟）
 async function addCode() {
-  let code = document.getElementById("newCode").value;
-  let duration = document.getElementById("newDuration").value;
-  if(!code) return alert("请输入激活码");
-  try {
-    await fetch(`${API_URL}/codes`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code, duration })
-    });
-    document.getElementById("newCode").value = "";
-    loadCodeList();
-  }catch(e){
-    alert("添加失败");
-  }
+  alert("后台未部署，此功能不可用");
 }
 
-// 删除激活码
+// 删除激活码（模拟）
 async function deleteCode(id) {
-  if(!confirm("确定删除？")) return;
-  try {
-    await fetch(`${API_URL}/codes/${id}`, { method: "DELETE" });
-    loadCodeList();
-  }catch(e){
-    alert("删除失败");
-  }
+  alert("后台未部署，此功能不可用");
 }
 
 window.onload = () => { init(); renderSaved(); };
